@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
+from rest_framework import status
 
 from leads.models.careers import Application, Company, Referral, Referrer
 from leads.serializers.referral_serializer import (
@@ -253,3 +254,109 @@ class ReferralTests(TestCase):
         application = serializer.save()
 
         self.assertEqual(application.referral.referrer, other_referrer)
+
+    def test_application_patch_serializer_removes_referral(self):
+        Referral.objects.create(
+            application=self.application,
+            referrer=self.referrer,
+        )
+
+        serializer = ApplicationPatchSerializer(
+            self.application,
+            data={"referral": None},
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        application = serializer.save()
+
+        self.assertFalse(hasattr(application, "referral"))
+
+
+class ApplicationPatchViewTests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(
+            name="OpenAI",
+            website="https://openai.com",
+            careers_url="https://openai.com/careers",
+        )
+        self.application = Application.objects.create(
+            company=self.company,
+            role_title="Staff Engineer",
+            status=Application.Status.SAVED,
+        )
+        self.referrer = Referrer.objects.create(
+            first_name="Grace",
+            last_name="Hopper",
+            company=self.company,
+            role_title="Staff Engineer",
+            email="grace@example.com",
+        )
+
+    def get_application_url(self, application=None):
+        application = application or self.application
+        return f"/api/leads/applications/{application.id}/"
+
+    def test_patch_updates_role_title(self):
+        response = self.client.patch(
+            self.get_application_url(),
+            data={"role_title": "Principal Engineer"},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.role_title, "Principal Engineer")
+        self.assertEqual(response.json()["role_title"], "Principal Engineer")
+
+    def test_patch_adds_referral(self):
+        response = self.client.patch(
+            self.get_application_url(),
+            data={"referral": self.referrer.id},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.referral.referrer, self.referrer)
+        self.assertEqual(response.json()["referral"]["referrer"], self.referrer.id)
+
+    def test_patch_changes_referral(self):
+        Referral.objects.create(
+            application=self.application,
+            referrer=self.referrer,
+        )
+        other_referrer = Referrer.objects.create(
+            first_name="Ada",
+            last_name="Lovelace",
+            company=self.company,
+            role_title="Staff Engineer",
+            email="ada@example.com",
+        )
+
+        response = self.client.patch(
+            self.get_application_url(),
+            data={"referral": other_referrer.id},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.referral.referrer, other_referrer)
+        self.assertEqual(response.json()["referral"]["referrer"], other_referrer.id)
+
+    def test_patch_removes_referral(self):
+        Referral.objects.create(
+            application=self.application,
+            referrer=self.referrer,
+        )
+
+        response = self.client.patch(
+            self.get_application_url(),
+            data={"referral": None},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.application.refresh_from_db()
+        self.assertFalse(hasattr(self.application, "referral"))
+        self.assertNotIn("referral", response.json())

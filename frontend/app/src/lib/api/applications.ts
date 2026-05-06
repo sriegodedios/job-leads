@@ -1,10 +1,6 @@
 import { api } from "@/lib/api";
 
-import type {
-  Application,
-  CreateApplicationPayload,
-  PatchApplicationPayload,
-} from "@/lib/types";
+import type { Application, CreateApplicationPayload } from "@/lib/types";
 
 export async function getApplications(): Promise<Application[]> {
   const response = await api.get<Application[]>("/applications/");
@@ -25,8 +21,12 @@ export async function createApplication(
 
 export async function patchApplication(
   id: string,
-  payload: PatchApplicationPayload
+  payload: Partial<CreateApplicationPayload>
 ): Promise<Application> {
-  const response = await api.patch<Application>(`/applications/${id}/`, payload);
+  const response = await api.patch<Application>(
+    `/applications/${id}/`,
+    payload
+  );
+
   return response.data;
 }

@@ -34,6 +34,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+function getTodayDateInputValue() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 export function NewApplicationForm() {
   const router = useRouter();
 
@@ -57,9 +66,9 @@ export function NewApplicationForm() {
 
   const [company, setCompany] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
-  const [jobId, setJobId] = useState("");
   const [jobUrl, setJobUrl] = useState("");
-  const [dateApplied, setDateApplied] = useState("");
+  const [jobId, setJobId] = useState("");
+  const [dateApplied, setDateApplied] = useState(getTodayDateInputValue);
   const [status, setStatus] = useState<ApplicationStatus>("submitted");
   const [referral, setReferral] = useState("");
 
@@ -88,13 +97,13 @@ export function NewApplicationForm() {
     event.preventDefault();
     setFormError(null);
 
-    if (!company) {
-      setFormError("Please select a company.");
+    if (!roleTitle.trim()) {
+      setFormError("Job title is required.");
       return;
     }
 
-    if (!roleTitle.trim()) {
-      setFormError("Role title is required.");
+    if (!company) {
+      setFormError("Please select a company.");
       return;
     }
 
@@ -135,20 +144,31 @@ export function NewApplicationForm() {
       <CardHeader>
         <CardTitle>Application Details</CardTitle>
         <CardDescription>
-          Add the company, req ID, role title, status, date applied, and optional
-          referrer for this lead.
+          Add the job title, company, posting URL, req ID, status, date applied,
+          and optional referrer for this lead.
         </CardDescription>
       </CardHeader>
 
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-8">
           {(formError || companiesError || referrersError) && (
             <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {formError || companiesError || referrersError}
             </div>
           )}
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <div className="space-y-2 lg:col-span-2">
+              <Label htmlFor="roleTitle">Job Title</Label>
+              <Input
+                id="roleTitle"
+                placeholder="Software Engineer III, Technical Infrastructure"
+                value={roleTitle}
+                onChange={(event) => setRoleTitle(event.target.value)}
+                autoFocus
+              />
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="company">Company</Label>
@@ -194,12 +214,22 @@ export function NewApplicationForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="roleTitle">Role Title</Label>
+              <Label htmlFor="dateApplied">Date Applied</Label>
               <Input
-                id="roleTitle"
-                placeholder="Software Engineer III, Technical Infrastructure"
-                value={roleTitle}
-                onChange={(event) => setRoleTitle(event.target.value)}
+                id="dateApplied"
+                type="date"
+                value={dateApplied}
+                onChange={(event) => setDateApplied(event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2 lg:col-span-2">
+              <Label htmlFor="jobUrl">Job URL</Label>
+              <Input
+                id="jobUrl"
+                placeholder="https://www.google.com/about/careers/applications/jobs/results/..."
+                value={jobUrl}
+                onChange={(event) => setJobUrl(event.target.value)}
               />
             </div>
 
@@ -214,26 +244,6 @@ export function NewApplicationForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="jobUrl">Job URL</Label>
-              <Input
-                id="jobUrl"
-                placeholder="https://..."
-                value={jobUrl}
-                onChange={(event) => setJobUrl(event.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="dateApplied">Date Applied</Label>
-              <Input
-                id="dateApplied"
-                type="date"
-                value={dateApplied}
-                onChange={(event) => setDateApplied(event.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2">
               <Label htmlFor="status">Status</Label>
               <Select
                 value={status}
@@ -241,7 +251,7 @@ export function NewApplicationForm() {
                   setStatus(value as ApplicationStatus)
                 }
               >
-                <SelectTrigger id="status">
+                <SelectTrigger id="status" className="w-full">
                   <SelectValue placeholder="Select status" />
                 </SelectTrigger>
 
@@ -255,7 +265,7 @@ export function NewApplicationForm() {
               </Select>
             </div>
 
-            <div className="space-y-2 md:col-span-2">
+            <div className="space-y-2 lg:col-span-2">
               <Label htmlFor="referral">Referral / Referrer</Label>
 
               <Select
@@ -263,7 +273,7 @@ export function NewApplicationForm() {
                 onValueChange={setReferral}
                 disabled={!company || referrersLoading}
               >
-                <SelectTrigger id="referral">
+                <SelectTrigger id="referral" className="w-full">
                   <SelectValue
                     placeholder={
                       !company
@@ -298,7 +308,7 @@ export function NewApplicationForm() {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex items-center justify-end gap-3 border-t pt-6">
             <Button
               type="button"
               variant="outline"

@@ -15,6 +15,9 @@ import {
 import { useApplication } from "@/hooks/use-application";
 import type { Application } from "@/lib/types";
 import { ApplicationStatusBadge } from "@/components/application/application-status-badge";
+import { InlineStatusSelect } from "@/components/application/inline-status-select";
+import { InlineEditText } from "@/components/ui/custom/inline-edit-text";
+import { InlineEditTextarea } from "@/components/ui/custom/inline-edit-textarea";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -94,7 +97,13 @@ function getReferralId(application: Application) {
 }
 
 export function ApplicationDetail({ id }: ApplicationDetailProps) {
-  const { application, isLoading, error } = useApplication(id);
+  const {
+    application,
+    isLoading,
+    isSaving,
+    error,
+    updateApplication,
+  } = useApplication(id);
 
   if (isLoading) {
     return (
@@ -128,52 +137,79 @@ export function ApplicationDetail({ id }: ApplicationDetailProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-3">
-          <Button asChild variant="ghost" className="-ml-3 w-fit">
-            <Link href="/applications">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Applications
-            </Link>
-          </Button>
+      <div className="space-y-4">
+        <Button asChild variant="ghost" className="-ml-3 w-fit">
+          <Link href="/applications">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Applications
+          </Link>
+        </Button>
 
-          <div>
-            <div className="mb-3 flex flex-wrap items-center gap-3">
-              <ApplicationStatusBadge status={application.status} />
+        <div className="rounded-2xl border bg-background px-5 py-4">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <ApplicationStatusBadge status={application.status} />
 
-              {hasReferral(application) && (
-                <Badge variant="outline" className="gap-1">
-                  <UserRoundCheck className="h-3.5 w-3.5" />
-                  Referred
-                </Badge>
-              )}
+                <div className="rounded-full border bg-muted/40 px-3 py-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Req ID:
+                    </span>
 
-              {application.job_id && (
-                <span className="text-sm text-muted-foreground">
-                  Req ID: {application.job_id}
-                </span>
-              )}
+                    <InlineEditText
+                      value={application.job_id}
+                      placeholder="Add"
+                      disabled={isSaving}
+                      compact
+                      textClassName="text-xs font-semibold text-muted-foreground"
+                      onSave={async (value) => {
+                        await updateApplication({
+                          job_id: value,
+                        });
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {hasReferral(application) && (
+                  <Badge variant="outline" className="gap-1">
+                    <UserRoundCheck className="h-3.5 w-3.5" />
+                    Referred
+                  </Badge>
+                )}
+              </div>
+
+              <InlineEditText
+                value={application.role_title}
+                placeholder="Add role title"
+                disabled={isSaving}
+                textClassName="text-2xl font-bold tracking-tight md:text-3xl"
+                onSave={async (value) => {
+                  await updateApplication({
+                    role_title: value,
+                  });
+                }}
+              />
+
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <Building2 className="h-4 w-4" />
+                {companyName}
+              </p>
             </div>
 
-            <h2 className="text-3xl font-bold tracking-tight">
-              {application.role_title}
-            </h2>
-
-            <p className="mt-2 flex items-center gap-2 text-muted-foreground">
-              <Building2 className="h-4 w-4" />
-              {companyName}
-            </p>
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+              {application.job_url && (
+                <Button asChild>
+                  <a href={application.job_url} target="_blank" rel="noreferrer">
+                    View Job Posting
+                    <ExternalLink className="ml-2 h-4 w-4" />
+                  </a>
+                </Button>
+              )}
+            </div>
           </div>
         </div>
-
-        {application.job_url && (
-          <Button asChild>
-            <a href={application.job_url} target="_blank" rel="noreferrer">
-              View Job Posting
-              <ExternalLink className="ml-2 h-4 w-4" />
-            </a>
-          </Button>
-        )}
       </div>
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -186,7 +222,15 @@ export function ApplicationDetail({ id }: ApplicationDetailProps) {
           </CardHeader>
 
           <CardContent>
-            <ApplicationStatusBadge status={application.status} />
+            <InlineStatusSelect
+              value={application.status}
+              disabled={isSaving}
+              onSave={async (nextStatus) => {
+                await updateApplication({
+                  status: nextStatus,
+                });
+              }}
+            />
           </CardContent>
         </Card>
 
@@ -199,9 +243,17 @@ export function ApplicationDetail({ id }: ApplicationDetailProps) {
           </CardHeader>
 
           <CardContent>
-            <p className="text-lg font-semibold">
-              {application.location || application.primary_location || "—"}
-            </p>
+            <InlineEditText
+              value={application.location || application.primary_location}
+              placeholder="Add location"
+              disabled={isSaving}
+              textClassName="text-lg font-semibold"
+              onSave={async (value) => {
+                await updateApplication({
+                  location: value,
+                });
+              }}
+            />
 
             <p className="mt-1 text-sm text-muted-foreground">
               {formatWorkType(application.work_type)}
@@ -220,6 +272,9 @@ export function ApplicationDetail({ id }: ApplicationDetailProps) {
           <CardContent>
             <p className="text-lg font-semibold">
               {formatDate(application.date_applied)}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Date editing can be added next with an inline date picker.
             </p>
           </CardContent>
         </Card>
@@ -243,18 +298,33 @@ export function ApplicationDetail({ id }: ApplicationDetailProps) {
       <section className="grid gap-4 lg:grid-cols-3">
         <Card className="rounded-2xl lg:col-span-2">
           <CardHeader>
-            <CardTitle>Notes</CardTitle>
+            <CardTitle>Job Posting</CardTitle>
           </CardHeader>
 
-          <CardContent>
-            {application.notes ? (
-              <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
-                {application.notes}
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No notes added yet.
-              </p>
+          <CardContent className="space-y-4">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">Job URL</p>
+
+              <InlineEditText
+                value={application.job_url}
+                placeholder="Add job URL"
+                disabled={isSaving}
+                textClassName="line-clamp-2 break-all text-sm font-medium"
+                onSave={async (value) => {
+                  await updateApplication({
+                    job_url: value,
+                  });
+                }}
+              />
+            </div>
+
+            {application.job_url && (
+              <Button asChild variant="outline">
+                <a href={application.job_url} target="_blank" rel="noreferrer">
+                  Open Posting
+                  <ExternalLink className="ml-2 h-4 w-4" />
+                </a>
+              </Button>
             )}
           </CardContent>
         </Card>
@@ -290,14 +360,20 @@ export function ApplicationDetail({ id }: ApplicationDetailProps) {
       <section className="grid gap-4 lg:grid-cols-3">
         <Card className="rounded-2xl lg:col-span-2">
           <CardHeader>
-            <CardTitle>Timeline</CardTitle>
+            <CardTitle>Notes</CardTitle>
           </CardHeader>
 
           <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Timeline events will appear here once we add application history,
-              recruiter outreach, assessments, interviews, and follow-ups.
-            </p>
+            <InlineEditTextarea
+              value={application.notes}
+              placeholder="No notes added yet. Click to add notes."
+              disabled={isSaving}
+              onSave={async (value) => {
+                await updateApplication({
+                  notes: value,
+                });
+              }}
+            />
           </CardContent>
         </Card>
 
@@ -336,6 +412,19 @@ export function ApplicationDetail({ id }: ApplicationDetailProps) {
           </CardContent>
         </Card>
       </section>
+
+      <Card className="rounded-2xl">
+        <CardHeader>
+          <CardTitle>Timeline</CardTitle>
+        </CardHeader>
+
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            Timeline events will appear here once we add application history,
+            recruiter outreach, assessments, interviews, and follow-ups.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

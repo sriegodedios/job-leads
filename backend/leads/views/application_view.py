@@ -61,6 +61,10 @@ class ApplicationDetailView(APIView):
         print("❌ SERIALIZER ERRORS:", serializer.errors)
         print("📦 RAW DATA:", request.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+
+
+
 
 
     

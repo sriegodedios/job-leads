@@ -163,11 +163,15 @@ class ApplicationWriteSerializer(serializers.ModelSerializer):
         return application
 
     def update(self, instance, validated_data):
+        should_update_referral = "referral" in validated_data
         referrer = validated_data.pop("referral", None)
         application = super().update(instance, validated_data)
 
-        if referrer:
+        if should_update_referral and referrer:
             self._save_referral(application, referrer)
+
+        if should_update_referral and referrer is None:
+            self._delete_referral(application)
 
         return application
 
@@ -184,6 +188,12 @@ class ApplicationWriteSerializer(serializers.ModelSerializer):
         )
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        application._state.fields_cache.pop("referral", None)
+
+    def _delete_referral(self, application):
+        ReferralWriteSerializer.Meta.model.objects.filter(
+            application=application,
+        ).delete()
         application._state.fields_cache.pop("referral", None)
 
 
